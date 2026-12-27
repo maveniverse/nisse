@@ -14,7 +14,7 @@
   <parent>
     <groupId>eu.maveniverse.maven.parent</groupId>
     <artifactId>parent</artifactId>
-    <version>65</version>
+    <version>66</version>
   </parent>
 
   <groupId>eu.maveniverse.maven.nisse</groupId>
@@ -143,7 +143,7 @@
       <dependency>
         <groupId>eu.maveniverse.maven.shared</groupId>
         <artifactId>extension</artifactId>
-        <version>0.2.7</version>
+        <version>0.2.8</version>
       </dependency>
 
       <!-- Logging (except API, runtime only) -->
