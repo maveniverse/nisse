@@ -37,11 +37,13 @@ import org.eclipse.aether.version.InvalidVersionSpecificationException;
 import org.eclipse.aether.version.Version;
 import org.eclipse.aether.version.VersionScheme;
 import org.eclipse.jgit.api.Git;
+import org.eclipse.jgit.api.Status;
 import org.eclipse.jgit.api.errors.GitAPIException;
 import org.eclipse.jgit.errors.RepositoryNotFoundException;
 import org.eclipse.jgit.lib.Config;
 import org.eclipse.jgit.lib.ConfigConstants;
 import org.eclipse.jgit.lib.Constants;
+import org.eclipse.jgit.lib.IndexDiff;
 import org.eclipse.jgit.lib.ObjectId;
 import org.eclipse.jgit.lib.Ref;
 import org.eclipse.jgit.lib.Repository;
@@ -49,6 +51,7 @@ import org.eclipse.jgit.revwalk.RevCommit;
 import org.eclipse.jgit.revwalk.RevSort;
 import org.eclipse.jgit.revwalk.RevWalk;
 import org.eclipse.jgit.storage.file.FileRepositoryBuilder;
+import org.eclipse.jgit.treewalk.FileTreeIterator;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -418,7 +421,15 @@ public class JGitPropertySource implements PropertySource {
                     logger.debug("Detected git worktree: gitDir={}, commonDir={}", gitDir, commonDir);
                     result.put(JGIT_COMMON_DIR, commonDir.getAbsolutePath());
                     builder.setGitDir(commonDir);
-                    builder.setWorkTree(cwd);
+                    // "gitdir" points at the worktree's ".git" file; cwd may be a subdirectory of the worktree
+                    String dotGit = new String(
+                                    Files.readAllBytes(worktreeGitDir.resolve("gitdir")), StandardCharsets.UTF_8)
+                            .trim();
+                    builder.setWorkTree(worktreeGitDir
+                            .resolve(dotGit)
+                            .normalize()
+                            .getParent()
+                            .toFile());
                     builder.setIndexFile(worktreeGitDir.resolve("index").toFile());
                 }
             }
@@ -444,7 +455,7 @@ public class JGitPropertySource implements PropertySource {
                     result.put(
                             JGIT_AUTHOR,
                             lastCommit.getAuthorIdent().toExternalString().split(">")[0] + ">");
-                    boolean clean = isClean(git);
+                    boolean clean = isClean(repository, head);
                     result.put(JGIT_CLEAN, Boolean.toString(clean));
                     result.put(JGIT_DIRTY, Boolean.toString(!clean));
 
@@ -549,8 +560,13 @@ public class JGitPropertySource implements PropertySource {
         return git.log().setMaxCount(1).call().iterator().next();
     }
 
-    private boolean isClean(Git git) throws GitAPIException {
-        return git.status().call().isClean();
+    /**
+     * Compares against the given HEAD: {@code git.status()} would use HEAD of the common dir, that is wrong in worktree.
+     */
+    private boolean isClean(Repository repository, ObjectId head) throws IOException {
+        IndexDiff diff = new IndexDiff(repository, head, new FileTreeIterator(repository));
+        diff.diff();
+        return new Status(diff).isClean();
     }
 
     /**
