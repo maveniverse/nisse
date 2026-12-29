@@ -77,6 +77,8 @@ public class JGitPropertySource implements PropertySource {
 
     private static final String JGIT_CLEAN = "clean";
 
+    private static final String JGIT_DIRTY = "dirty";
+
     private static final String JGIT_BRANCH_NAME = "branchName";
 
     private static final String JGIT_REMOTE_NAME = "remoteName";
@@ -442,7 +444,9 @@ public class JGitPropertySource implements PropertySource {
                     result.put(
                             JGIT_AUTHOR,
                             lastCommit.getAuthorIdent().toExternalString().split(">")[0] + ">");
-                    result.put(JGIT_CLEAN, Boolean.toString(isClean(git)));
+                    boolean clean = isClean(git);
+                    result.put(JGIT_CLEAN, Boolean.toString(clean));
+                    result.put(JGIT_DIRTY, Boolean.toString(!clean));
 
                     Config config = repository.getConfig();
                     List<String> wantedRemotes = csv(configuration

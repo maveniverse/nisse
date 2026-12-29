@@ -17,6 +17,7 @@ import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
@@ -44,11 +45,13 @@ public class SimpleNisseManager implements NisseManager {
     static final String NISSE_PROPERTIES_FILE = ".mvn/nisse.properties";
 
     private final Logger logger = LoggerFactory.getLogger(getClass());
-    private final List<PropertySource> sources;
+    private final Map<String, PropertySource> sources;
 
     @Inject
     public SimpleNisseManager(List<PropertySource> sources) {
-        this.sources = requireNonNull(sources, "sources");
+        requireNonNull(sources, "sources");
+        this.sources = new LinkedHashMap<>();
+        sources.forEach(s -> this.sources.put(s.getName(), s));
     }
 
     @Override
@@ -60,15 +63,20 @@ public class SimpleNisseManager implements NisseManager {
 
         // Load .mvn/nisse.properties as a low-priority fallback: these values are
         // placed first so that PropertySource results (e.g. JGit) overwrite them.
+        logger.debug("Load fallback properties...");
         loadFallbackProperties(configuration, properties);
 
-        for (PropertySource source : this.sources) {
-            if (configuration.isPropertySourceActive(source)) {
-                source.getProperties(configuration).forEach((key, value) -> {
-                    for (String translated : propertyKeyNamingStrategy.apply(source, key)) {
+        logger.debug("Load property sources...");
+        for (Map.Entry<String, PropertySource> source : this.sources.entrySet()) {
+            if (configuration.isPropertySourceActive(source.getValue())) {
+                logger.debug("* Using active source {}", source.getKey());
+                source.getValue().getProperties(configuration).forEach((key, value) -> {
+                    for (String translated : propertyKeyNamingStrategy.apply(source.getValue(), key)) {
                         properties.put(translated, value);
                     }
                 });
+            } else {
+                logger.debug("* Skipping inactive source {}", source.getKey());
             }
         }
         return properties;

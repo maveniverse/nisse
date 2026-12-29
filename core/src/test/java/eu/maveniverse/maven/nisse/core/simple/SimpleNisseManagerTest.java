@@ -56,13 +56,13 @@ public class SimpleNisseManagerTest {
         Map<String, String> allProperties = snm.createProperties(conf);
         assertEquals(4, allProperties.size());
         assertTrue(allProperties.containsKey("nisse.dk.one"));
-        assertSame(allProperties.get("nisse.dk.one"), "en");
+        assertSame("en", allProperties.get("nisse.dk.one"));
         assertTrue(allProperties.containsKey("nisse.dk.two"));
-        assertSame(allProperties.get("nisse.dk.two"), "to");
+        assertSame("to", allProperties.get("nisse.dk.two"));
         assertTrue(allProperties.containsKey("nisse.hu.one"));
-        assertSame(allProperties.get("nisse.hu.one"), "egy");
+        assertSame("egy", allProperties.get("nisse.hu.one"));
         assertTrue(allProperties.containsKey("nisse.hu.two"));
-        assertSame(allProperties.get("nisse.hu.two"), "kettő");
+        assertSame("kettő", allProperties.get("nisse.hu.two"));
     }
 
     @Test
