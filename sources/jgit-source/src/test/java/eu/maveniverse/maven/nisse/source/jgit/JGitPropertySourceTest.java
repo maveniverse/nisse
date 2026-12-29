@@ -387,6 +387,52 @@ public class JGitPropertySourceTest {
     }
 
     @Test
+    void testCleanFlagInWorktree(@TempDir Path tempDir) throws Exception {
+        Path mainRepo = tempDir.resolve("main-repo");
+        Files.createDirectories(mainRepo.resolve("sub"));
+
+        exec(mainRepo, "git", "init");
+        exec(mainRepo, "git", "config", "user.email", "test@test.com");
+        exec(mainRepo, "git", "config", "user.name", "Test");
+        Files.write(mainRepo.resolve("file.txt"), "main".getBytes(StandardCharsets.UTF_8));
+        Files.write(mainRepo.resolve("sub/file.txt"), "sub".getBytes(StandardCharsets.UTF_8));
+        exec(mainRepo, "git", "add", ".");
+        exec(mainRepo, "git", "commit", "-m", "initial commit");
+
+        Path worktree = tempDir.resolve("worktree");
+        exec(mainRepo, "git", "worktree", "add", worktree.toString());
+        assertClean(true, worktree);
+        assertClean(true, worktree.resolve("sub"));
+
+        // worktree HEAD differs from main HEAD
+        Files.write(worktree.resolve("file.txt"), "worktree".getBytes(StandardCharsets.UTF_8));
+        exec(worktree, "git", "commit", "-a", "-m", "worktree commit");
+        assertClean(true, worktree);
+        assertClean(true, worktree.resolve("sub"));
+
+        // unstaged edit, seen from a sibling subdirectory as well
+        Files.write(worktree.resolve("file.txt"), "worktree edited".getBytes(StandardCharsets.UTF_8));
+        assertClean(false, worktree);
+        assertClean(false, worktree.resolve("sub"));
+
+        // staged content equal to main HEAD is still a change in the worktree
+        Files.write(worktree.resolve("file.txt"), "main".getBytes(StandardCharsets.UTF_8));
+        exec(worktree, "git", "add", "file.txt");
+        assertClean(false, worktree);
+
+        assertClean(true, mainRepo);
+    }
+
+    private static void assertClean(boolean clean, Path cwd) {
+        Map<String, String> properties = new JGitPropertySource()
+                .getProperties(SimpleNisseConfiguration.builder()
+                        .withCurrentWorkingDirectory(cwd)
+                        .build());
+        assertEquals(Boolean.toString(clean), properties.get("clean"), "clean flag in " + cwd);
+        assertEquals(Boolean.toString(!clean), properties.get("dirty"), "dirty flag in " + cwd);
+    }
+
+    @Test
     void testBranchNameSimple(@TempDir Path tempDir) throws Exception {
         Path mainRepo = tempDir.resolve("main-repo");
         Files.createDirectories(mainRepo);
